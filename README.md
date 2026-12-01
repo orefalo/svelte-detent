@@ -74,6 +74,8 @@ Every row gets `--offset`, `--abs-offset`, `--progress` and `--selected` CSS var
 }
 ```
 
+These four variables inherit, so with `<Detent>` every frame also restyles everything inside each row. If nothing reads them and your rows are heavy (cards, images, many controls), set `contentVars={false}`. `dim={0}` matters too: dimming changes each row's color, which its content inherits.
+
 ## Indicator
 
 The selection marker is a first-class part: shape, material, style, and fit.

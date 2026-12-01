@@ -15,6 +15,17 @@ export function writeRowVars(el: HTMLElement, off: number, visible: number) {
   st.setProperty('--selected', abs < 0.5 ? '1' : '0')
 }
 
+/** The two distance variables under private names, which row content doesn't inherit (`contentVars={false}`). */
+export function writePrivateRowVars(el: HTMLElement, off: number) {
+  el.style.setProperty('--_detent-offset', fmt(off))
+  el.style.setProperty('--_detent-abs-offset', fmt(Math.abs(off)))
+}
+
+export const privateRowVars = (off: number): [string, string][] => [
+  ['--_detent-offset', fmt(off)],
+  ['--_detent-abs-offset', fmt(Math.abs(off))],
+]
+
 /** The CSS variables of a row at distance `off` from the center. */
 export const rowVars = (off: number, visible: number): [string, string][] => {
   const abs = Math.abs(off)
@@ -53,7 +64,12 @@ let uid = 0
  * Everything stateful lives in this closure; Svelte only re-renders when rows or the selection change, and the
  * per-frame position (track transform, row CSS variables) is written straight to the DOM.
  */
-export function createDetent<T>(options: () => DetentOptions<T>, id = `detent-${++uid}`): DetentApi<T> {
+export function createDetent<T>(
+  options: () => DetentOptions<T>,
+  id = `detent-${++uid}`,
+  /** For `<Detent>`: how a frame writes a row's variables. */
+  writeVars = writeRowVars,
+): DetentApi<T> {
   const init = untrack(options)
   let version = $state(0)
   const update = () => void version++
@@ -157,7 +173,7 @@ export function createDetent<T>(options: () => DetentOptions<T>, id = `detent-${
     for (const r of track.children as unknown as HTMLElement[]) {
       const j = r.dataset.detentIndex
       if (!j) continue
-      writeRowVars(r, +j - c, visible)
+      writeVars(r, +j - c, visible)
       // Interactive rows: only the centered one takes focus and input. Off again: nothing stays inert.
       const inert = interactive && Math.abs(+j - c) >= 0.5
       if (r.inert !== inert) r.inert = inert

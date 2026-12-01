@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- New `contentVars` prop on `<Detent>`. With `contentVars={false}`, `--offset`, `--abs-offset`, `--progress` and
+  `--selected` aren't set, so a frame restyles the rows alone and not everything inside them. `--indicator-progress`,
+  `--indicator-velocity` and `--indicator-color` are set on the indicator instead of the root.
+- The component's own per-row variables are now named `--_detent-*` and, like `--detent-row-lag`, are registered
+  with `inherits: false`. They no longer reach row content or override its own `--x`, `--d`, `--o` and the like.
+  Code that read or set those short names on a row must change.
+
 ## 0.2.0
 
 Brought over from upstream `@hayderkg/detent` 0.1.2 to 0.1.4:

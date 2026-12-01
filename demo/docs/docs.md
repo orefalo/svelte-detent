@@ -222,6 +222,7 @@ Live values are CSS variables on the root, written every frame: `--indicator-w`,
 | shadow, glare, background | | Surface |
 | preset | 'ios' | 'scroll', 'snappy', 'heavy', 'elastic', 'linear', or a physics object |
 | rowStyle | | `(offset, index, selected) => CSSProperties`, every frame |
+| contentVars | true | `false`: `--offset`, `--abs-offset`, `--progress` and `--selected` aren't set, so a frame restyles the rows and not what is inside them. `--indicator-progress`, `-velocity` and `-color` go on the indicator, not the root. Use it for heavy rows whose styles don't read these |
 | theme | | Force 'light' or 'dark' (otherwise the system, or an ancestor's `data-theme`) |
 | highlight, highlightStyle, highlightShadow | | Older aliases for `indicator.shape` and `indicator.shadow` (`highlight={false}` is `shape: 'none'`). `indicator` wins where both are set |
 

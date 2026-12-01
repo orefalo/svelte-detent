@@ -138,6 +138,16 @@ export interface DetentProps<T> extends Omit<DetentOptions<T>, 'preset' | 'heade
   // Escape hatch
   /** Any per-row style from the live offset, applied every frame. */
   rowStyle?: (offset: number, index: number, selected: boolean) => CSSProperties
+  /**
+   * Whether a row's content can read the live `--offset`, `--abs-offset`, `--progress` and `--selected` variables.
+   * Default true. Those inherit, so every frame restyles everything inside every row. With false they aren't set:
+   * a frame restyles the rows alone, which is far cheaper for heavy rows such as cards. Then neither the content
+   * nor `rowStyle`, `selectedStyle` or your CSS on the row can use them. (With `dim`, a row's color still changes
+   * per frame, and content inherits that.)
+   * `--indicator-progress`, `--indicator-velocity` and `--indicator-color` also inherit: with false they are set on
+   * the indicator (for `indicatorContent` and its styles) rather than the root.
+   */
+  contentVars?: boolean
   /** Force a color scheme (otherwise follows prefers-color-scheme or an ancestor's data-theme). */
   theme?: 'light' | 'dark'
   class?: string

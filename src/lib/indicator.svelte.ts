@@ -74,6 +74,8 @@ interface Config<T> {
   item: number
   /** Row pitch (item + gap), px: converts engine px to rows. */
   pitch: number
+  /** Where color, progress and velocity are written instead of the root: an element, or null for nowhere. */
+  liveOn?: HTMLElement | null
 }
 
 /**
@@ -90,6 +92,7 @@ export function useIndicator<T>(
   // What was last written to the root: an unchanged variable is not written again (each write restyles the wheel).
   const written = new Map<string, string>()
   let writtenTo: HTMLElement | null = null
+  let wroteLive: HTMLElement | null = null
   const put = (el: HTMLElement, name: string, value: string) => {
     if (written.get(name) === value) return
     written.set(name, value)
@@ -98,7 +101,7 @@ export function useIndicator<T>(
   const s = { w: NaN, h: NaN, cp: NaN, wFrom: NaN, hFrom: NaN, cFrom: '', motion: NaN, held: 0, t: 0, rem0: NaN }
 
   const apply = (f: DetentFrame) => {
-    const { opts: o, items, keyOf, loop, vertical, item } = cfg()
+    const { opts: o, items, keyOf, loop, vertical, item, liveOn } = cfg()
     const el = root()
     const n = items.length
     if (!el || !n) return
@@ -202,12 +205,14 @@ export function useIndicator<T>(
 
     st.w = w
     st.h = h
-    if (el !== writtenTo) (written.clear(), (writtenTo = el))
+    const live = liveOn === undefined ? el : liveOn
+    if (el !== writtenTo || live !== wroteLive) (written.clear(), (writtenTo = el), (wroteLive = live))
     if (content && !isNaN(w) && w > 0) put(el, '--indicator-w', `${w}px`)
     if (content && o.fitHeight && !isNaN(h)) put(el, '--indicator-h', `${h}px`)
-    if (color) put(el, '--indicator-color', color)
-    put(el, '--indicator-progress', String(Math.round(clamp(progress, 0, 2) * 1e3) / 1e3))
-    put(el, '--indicator-velocity', String(Math.round(f.velocity * 1e3) / 1e3))
+    if (!live) return
+    if (color) put(live, '--indicator-color', color)
+    put(live, '--indicator-progress', String(Math.round(clamp(progress, 0, 2) * 1e3) / 1e3))
+    put(live, '--indicator-velocity', String(Math.round(f.velocity * 1e3) / 1e3))
   }
 
   const now = (): DetentFrame => ({

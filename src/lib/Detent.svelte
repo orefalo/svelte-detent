@@ -2,7 +2,7 @@
   import { untrack } from 'svelte'
   import { presets } from './core'
   import { cssText, type CSSProperties } from './css'
-  import { createDetent, rowVars } from './createDetent.svelte'
+  import { createDetent, privateRowVars, rowVars, writePrivateRowVars, writeRowVars } from './createDetent.svelte'
   import { useElasticRows } from './elasticRows.svelte'
   import { useGrip } from './grip.svelte'
   import { indicatorStyle, useIndicator, type IndicatorOptions } from './indicator.svelte'
@@ -56,6 +56,7 @@
     background,
     preset,
     rowStyle,
+    contentVars = true,
     theme,
     class: className,
     style,
@@ -83,8 +84,12 @@
   // Apparent depth as the scale a translateZ would give under an 800px perspective: perspective(800px)
   // translateZ(z) ≡ scale(800 / (800 − z)) on a flat row. A second perspective() in a row's transform chain (the drum
   // has its own) is drawn slanted by WebKit.
-  const depthTransform = $derived(depthMax ? 'scale(calc(800 / (800 - var(--detent-depth, 0) * (1 - 2 * min(1, var(--abs-offset)))))) ' : '')
-  const lightFilter = $derived(lightMax ? 'brightness(calc(1 + var(--detent-center-light, 0) * max(0, 1 - var(--abs-offset))))' : '')
+  // The row's distance from the center, as its own styles read it.
+  const OFF = $derived(contentVars ? 'var(--offset)' : 'var(--_detent-offset)')
+  const ABS = $derived(contentVars ? 'var(--abs-offset)' : 'var(--_detent-abs-offset)')
+  const distanceVars = (off: number, visible: number) => (contentVars ? rowVars(off, visible) : privateRowVars(off))
+  const depthTransform = $derived(depthMax ? `scale(calc(800 / (800 - var(--detent-depth, 0) * (1 - 2 * min(1, ${ABS}))))) ` : '')
+  const lightFilter = $derived(lightMax ? `brightness(calc(1 + var(--detent-center-light, 0) * max(0, 1 - ${ABS})))` : '')
 
   const itemPx = $derived(itemHeight ?? itemSize ?? 40)
   const pitch = $derived(Math.max(1, itemPx + gap) || 40)
@@ -110,6 +115,7 @@
       loading,
     }),
     `detent-${uid}`,
+    (el, off, visible) => (contentVars ? writeRowVars(el, off, visible) : writePrivateRowVars(el, off)),
   )
 
   // Geometry. Rows sit on a cylinder of radius R, θ = offset·α per row, projected with perspective P.
@@ -141,6 +147,7 @@
   let trackEl = $state<HTMLElement | null>(null)
   let slotsEl = $state<HTMLDivElement | null>(null)
   let lensEl = $state<HTMLDivElement | null>(null)
+  let bandEl = $state<HTMLDivElement | null>(null)
   // Forms: the hidden field resets with its form, back to defaultValue (a controlled wheel is the parent's to reset).
   let field = $state<HTMLInputElement | null>(null)
   $effect(() => {
@@ -162,7 +169,8 @@
     d,
     () => rootEl,
     () => trackEl,
-    () => ({ opts: ind, items: options.items, keyOf, loop: !!options.loop, vertical, item: itemPx, pitch }),
+    // On the root these restyle the whole wheel every frame; without `contentVars` only the indicator gets them.
+    () => ({ opts: ind, items: options.items, keyOf, loop: !!options.loop, vertical, item: itemPx, pitch, liveOn: contentVars ? undefined : bandEl }),
   )
   // Physical left edge of the indicator box (vertical wheels), accounting for align and RTL.
   const px0 = $derived(fitContent ? 16 - (ind.paddingX ?? 14) : inset)
@@ -175,20 +183,28 @@
         : `calc(100% - ${px0}px - var(--indicator-w))`,
   )
 
+  // The names below are registered as non-inheriting (see `css`): a row that changes restyles itself, not its content.
   // JS-driven per-frame values (only when a prop is a function).
   const FALLOFF = {
-    fade: ['--o', 'clamp(0, calc(1 - var(--e) * var(--detent-fade)), 1)'],
-    scale: ['--s', 'max(0, calc(1 - var(--e) * var(--detent-scale)))'],
-    blur: ['--b', 'calc(var(--e) * var(--detent-blur))'],
-    dim: ['--d', 'min(1, calc(var(--e) * var(--detent-dim)))'],
-    spacing: ['--x', 'calc(var(--offset) * var(--e) * var(--detent-spacing))'],
+    fade: '--_detent-o',
+    scale: '--_detent-s',
+    blur: '--_detent-b',
+    dim: '--_detent-d',
+    spacing: '--_detent-x',
   } as const
   type FalloffName = keyof typeof FALLOFF
-  const EASE = {
-    linear: 'var(--abs-offset)',
-    quad: 'calc(var(--abs-offset) * var(--abs-offset))',
-    cubic: 'calc(var(--abs-offset) * var(--abs-offset) * var(--abs-offset))',
-  }
+  const falloffCss = $derived<Record<FalloffName, string>>({
+    fade: 'clamp(0, calc(1 - var(--_detent-e) * var(--detent-fade)), 1)',
+    scale: 'max(0, calc(1 - var(--_detent-e) * var(--detent-scale)))',
+    blur: 'calc(var(--_detent-e) * var(--detent-blur))',
+    dim: 'min(1, calc(var(--_detent-e) * var(--detent-dim)))',
+    spacing: `calc(${OFF} * var(--_detent-e) * var(--detent-spacing))`,
+  })
+  const EASE = $derived({
+    linear: ABS,
+    quad: `calc(${ABS} * ${ABS})`,
+    cubic: `calc(${ABS} * ${ABS} * ${ABS})`,
+  })
   const fns = $derived({ fade, scale, blur, dim, spacing })
   const live = $derived((Object.keys(fns) as FalloffName[]).filter((k) => typeof fns[k] === 'function'))
   const easeFn = $derived(typeof easing === 'function' ? easing : undefined)
@@ -196,28 +212,28 @@
 
   const rowCss = $derived.by((): CSSProperties => {
     const A = vertical ? 'Y' : 'X'
-    const v: Record<string, string> = { '--e': easeFn ? '0' : EASE[easing as keyof typeof EASE] }
-    for (const k of Object.keys(FALLOFF) as FalloffName[]) v[FALLOFF[k][0]] = FALLOFF[k][1]
+    const v: Record<string, string> = { '--_detent-e': easeFn ? '0' : EASE[easing as keyof typeof EASE] }
+    for (const k of Object.keys(FALLOFF) as FalloffName[]) v[FALLOFF[k]] = falloffCss[k]
     const shift = drum
-      ? 'calc((var(--detent-radius) * sin(calc(var(--t) * 1rad)) * var(--k) - var(--offset) * var(--detent-pitch) + var(--x)) * var(--detent-dir) * 1px)'
-      : 'calc(var(--x) * var(--detent-dir) * 1px)'
+      ? `calc((var(--detent-radius) * sin(calc(var(--_detent-t) * 1rad)) * var(--_detent-k) - ${OFF} * var(--detent-pitch) + var(--_detent-x)) * var(--detent-dir) * 1px)`
+      : 'calc(var(--_detent-x) * var(--detent-dir) * 1px)'
     if (drum) {
-      v['--t'] = 'calc(var(--offset) * var(--detent-angle))'
-      v['--k'] = 'calc(var(--detent-perspective) / (var(--detent-perspective) + var(--detent-radius) * (1 - cos(calc(var(--t) * 1rad)))))'
-      v['--v'] = 'clamp(0, calc(cos(calc(var(--t) * 1rad)) * 6), 1)' // rows past the side of the drum vanish
+      v['--_detent-t'] = `calc(${OFF} * var(--detent-angle))`
+      v['--_detent-k'] = 'calc(var(--detent-perspective) / (var(--detent-perspective) + var(--detent-radius) * (1 - cos(calc(var(--_detent-t) * 1rad)))))'
+      v['--_detent-v'] = 'clamp(0, calc(cos(calc(var(--_detent-t) * 1rad)) * 6), 1)' // rows past the side of the drum vanish
     }
-    const rot = vertical ? 'rotateX(calc(var(--t) * -1rad))' : 'rotateY(calc(var(--t) * var(--detent-dir) * 1rad))'
+    const rot = vertical ? 'rotateX(calc(var(--_detent-t) * -1rad))' : 'rotateY(calc(var(--_detent-t) * var(--detent-dir) * 1rad))'
     return {
       ...v,
       transform:
-        depthTransform + `translate${A}(${shift}) scale(calc(${drum ? 'var(--k) * ' : ''}var(--s)))` +
+        depthTransform + `translate${A}(${shift}) scale(calc(${drum ? 'var(--_detent-k) * ' : ''}var(--_detent-s)))` +
         (drum ? ` perspective(calc(var(--detent-perspective) * 1px)) ${rot}` : '') +
-        (skew ? ` skew${vertical ? 'X' : 'Y'}(calc(var(--offset) * var(--detent-skew) * 1deg))` : ''),
+        (skew ? ` skew${vertical ? 'X' : 'Y'}(calc(${OFF} * var(--detent-skew) * 1deg))` : ''),
       ...(elasticAmount ? { translate: elasticTranslate } : {}),
       ...(tiltMax ? { rotate: 'var(--detent-velocity-tilt, 0deg)' } : {}),
-      opacity: drum ? 'calc(var(--o) * var(--v))' : 'var(--o)',
-      ...(blur || motionMax || lightMax ? { filter: [lightFilter, blur ? 'blur(calc(var(--b) * 1px))' : '', motionMax ? 'var(--detent-motion-filter, blur(0px))' : ''].filter(Boolean).join(' ') } : {}),
-      ...(dim ? { color: 'color-mix(in oklab, var(--detent-fg), var(--detent-dim-color) calc(var(--d) * 100%))' } : {}),
+      opacity: drum ? 'calc(var(--_detent-o) * var(--_detent-v))' : 'var(--_detent-o)',
+      ...(blur || motionMax || lightMax ? { filter: [lightFilter, blur ? 'blur(calc(var(--_detent-b) * 1px))' : '', motionMax ? 'var(--detent-motion-filter, blur(0px))' : ''].filter(Boolean).join(' ') } : {}),
+      ...(dim ? { color: 'color-mix(in oklab, var(--detent-fg), var(--detent-dim-color) calc(var(--_detent-d) * 100%))' } : {}),
       justifyContent: align === 'center' ? 'center' : align === 'start' ? 'flex-start' : 'flex-end',
       paddingInline: align === 'center' ? 0 : 16,
     }
@@ -229,8 +245,8 @@
     const out: [string, string][] = []
     // Junk from user functions (NaN, Infinity) falls back to the neutral value instead of reaching the DOM.
     const safe = (v: number, neutral: number) => String(Number.isFinite(v) ? v : neutral)
-    if (easeFn) out.push(['--e', safe(easeFn(Math.abs(off)), Math.abs(off))])
-    for (const k of live) out.push([FALLOFF[k][0], safe((fns[k] as (o: number) => number)(off), k === 'fade' || k === 'scale' ? 1 : 0)])
+    if (easeFn) out.push(['--_detent-e', safe(easeFn(Math.abs(off)), Math.abs(off))])
+    for (const k of live) out.push([FALLOFF[k], safe((fns[k] as (o: number) => number)(off), k === 'fade' || k === 'scale' ? 1 : 0)])
     return out
   }
 
@@ -293,8 +309,7 @@
       if (m === slotsEl || lightMax || depthMax)
         for (const el of m.children as unknown as HTMLElement[]) {
           const off = Number(el.dataset.detentSlot ?? el.dataset.detentMirror) - offset
-          el.style.setProperty('--offset', String(off))
-          el.style.setProperty('--abs-offset', String(Math.abs(off)))
+          for (const [k, v] of distanceVars(off, visibleCount)) el.style.setProperty(k, v)
         }
     }
     if (!perFrame || !trackEl) return
@@ -312,7 +327,7 @@
   // variables the frame loop sets by hand. So a row's string is built once per row and look, and reused on every
   // render; the frame loop owns the live values. A new look (any prop that styles rows) starts a new cache.
   const styleCache = $derived.by(() => {
-    void [rowCssText, selectedStyle, rowStyle, fns, easeFn, pitch, vertical, depthTransform, lightFilter, elasticTranslate]
+    void [rowCssText, contentVars, selectedStyle, rowStyle, fns, easeFn, pitch, vertical, depthTransform, lightFilter, elasticTranslate]
     return new Map<string, string>()
   })
   const box = (j: number): CSSProperties =>
@@ -326,7 +341,7 @@
         k,
         (s =
           rowCssText +
-          cssText({ ...box(r.virtual), ...Object.fromEntries(rowVars(r.offset, visibleCount)), ...Object.fromEntries(liveVars(r.offset)), ...(r.selected ? selectedStyle : undefined), ...rowStyle?.(r.offset, r.index, r.selected) })),
+          cssText({ ...box(r.virtual), ...Object.fromEntries(distanceVars(r.offset, visibleCount)), ...Object.fromEntries(liveVars(r.offset)), ...(r.selected ? selectedStyle : undefined), ...rowStyle?.(r.offset, r.index, r.selected) })),
       )
     }
     return s
@@ -334,7 +349,7 @@
   function slotStyleFor(s: Slot) {
     const k = `slot:${s.virtual}`
     let v = styleCache.get(k)
-    if (v === undefined) styleCache.set(k, (v = rowCssText + cssText({ ...box(s.virtual), '--offset': s.offset, '--abs-offset': Math.abs(s.offset) })))
+    if (v === undefined) styleCache.set(k, (v = rowCssText + cssText({ ...box(s.virtual), ...Object.fromEntries(distanceVars(s.offset, visibleCount)) })))
     return v
   }
 
@@ -429,6 +444,14 @@
     })
   })
 
+  // Switching `contentVars` renames the variables: write every row's again, at the wheel's live position.
+  let namedFor = untrack(() => contentVars)
+  $effect(() => {
+    if (contentVars === namedFor) return
+    namedFor = contentVars
+    untrack(() => d.engine.sync())
+  })
+
   $effect(() => {
     if (!motionMax && !tiltMax && !lightMax && !depthMax) return
     void pitch
@@ -446,7 +469,14 @@
     const light = '--detent-fg:#0a0a0a;--detent-dim-color:#b4b4b4;--detent-band:rgb(0 0 0/.05);--detent-line:rgb(0 0 0/.16);--detent-ring:rgb(0 0 0/.45);--detent-shade:rgb(0 0 0/.07);--detent-glare:rgb(255 255 255/.55)'
     const dark = '--detent-fg:#ededed;--detent-dim-color:#5a5a5a;--detent-band:rgb(255 255 255/.07);--detent-line:rgb(255 255 255/.16);--detent-ring:rgb(255 255 255/.4);--detent-shade:rgb(0 0 0/.35);--detent-glare:rgb(255 255 255/.08)'
     const U = '[data-detent-ui]'
-    return `${U}{${light};color:var(--detent-fg);font-variant-numeric:tabular-nums;font-size:var(--detent-font-size,20px);cursor:grab;outline:none}
+    // The library's own per-row variables don't inherit, so writing one restyles the row alone, not all it holds.
+    const own = ['offset', 'abs-offset', 'e', 'o', 's', 'b', 'd', 'x', 't', 'k', 'v']
+      .map((n) => `--_detent-${n}`)
+      .concat('--detent-row-lag')
+      .map((n) => `@property ${n}{syntax:"*";inherits:false}`)
+      .join('')
+    return `${own}
+${U}{${light};color:var(--detent-fg);font-variant-numeric:tabular-nums;font-size:var(--detent-font-size,20px);cursor:grab;outline:none}
 @media (prefers-color-scheme:dark){${U}:not([data-theme=light]):not([data-theme=light] *){${dark}}}
 [data-theme=dark] ${U},${U}[data-theme=dark]{${dark}}
 ${U}[data-dragging]{cursor:grabbing}
@@ -553,7 +583,7 @@ ${U} img{-webkit-user-drag:none;user-select:none}`
 >
   <div data-detent-layer="" style={tiltT ? `transform:perspective(${P || 800}px) ${tiltT}` : undefined}>
     {#if ind.shape !== 'none' || indicatorContent || typeof highlight === 'function'}
-      <div data-detent-band="" data-ring={ring ? '' : undefined} style={indicatorBox}>
+      <div data-detent-band="" data-ring={ring ? '' : undefined} style={indicatorBox} bind:this={bandEl}>
         {#if typeof highlight === 'function'}{@render highlight()}{/if}
         {#if indicatorContent}
           {@render indicatorContent({ width: indicatorCtl.state.w, height: indicatorCtl.state.h, progress: 1, velocity: 0, item: d.selectedItem })}
