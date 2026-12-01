@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - New `contentVars` prop on `<Detent>`. With `contentVars={false}`, `--offset`, `--abs-offset`, `--progress` and
   `--selected` aren't set, so a frame restyles the rows alone and not everything inside them. `--indicator-progress`,
