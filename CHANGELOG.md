@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Fix: with `selectedStyle` or `rowStyle`, the row that lost the selection was drawn at the distance it had when it
+  first rendered (on the wrong side of the drum) until the wheel moved again.
+- Fix: a controlled `value` that the parent kept (it rejected the change in `onChange`) now turns the wheel back once
+  it rests, as documented. On `<Detent>`, reject with a function binding (`bind:value={() => v, (x) => …}`).
+- Fix: on a looping wheel, the cache of row styles no longer grows with every row the wheel passes.
+- Fix: the indicator no longer measures fonts after it was torn down, and refraction follows an indicator that
+  appears after mount.
+- New `labelledBy` option: names the listbox with a visible element (`aria-labelledby`).
+- The indicator box is `aria-hidden`: it is decoration, and the listbox already names the selection.
+- `liveRegionAttrs` is no longer duplicated inside the internal view (the public API is unchanged).
+
 ## 0.3.0
 
 - New `contentVars` prop on `<Detent>`. With `contentVars={false}`, `--offset`, `--abs-offset`, `--progress` and

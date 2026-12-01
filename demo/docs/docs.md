@@ -90,6 +90,8 @@ With CSS scroll snap, the browser owns the curve and the landing, and both vary 
 
 Use `defaultValue` and listen with `onChange` when the wheel owns the state; use `bind:value` (or `value` with `onChange`) when something else moves it too (a reset button, a linked wheel, a form). Changing `value` turns the wheel with its spring. While the user turns it, the wheel follows the user and reports through `onChange`; once it rests, it agrees with you: if you keep another `value` (you rejected the change), it turns back to yours. It never corrects itself mid-motion, so a throw is never steered.
 
+To reject a change on `<Detent>`, bind with a setter that decides: `bind:value={() => month, (m) => { if (allowed(m)) month = m }}`. A one-way `value={month}` can't say no: like any Svelte prop that isn't bound, the wheel keeps the user's choice until you pass a new `value`. `createDetent` reads `value` from your options, so there a one-way `value` with `onChange` is enough.
+
 ### Carousels, pagers and cover flow
 
 The same wheel, laid flat: horizontal, `perspective={0}`, no indicator or magnifier, and wide rows (`itemHeight` is a card's width plus its gap). Add `loop` to make it endless and `rowStyle` to pose cards every frame (cover flow). For a pager, use one row in view (`visibleCount={1}`). [Carousel](../examples/#carousel) · [Stories](../examples/#stories)
@@ -270,7 +272,8 @@ The headless function: physics, input, virtualization and accessibility, no styl
 | Option | Default | Description |
 |---|---|---|
 | items | | The list |
-| label | | Accessible name of the listbox. Set it |
+| label | | Accessible name of the listbox. Set it, or `labelledBy` |
+| labelledBy | | The id of a visible element that names the listbox (`aria-labelledby`) |
 | getKey / getLabel | | Identity (selection survives inserts) and text (typeahead, announcements) |
 | value, defaultValue, onChange | | The selected item (an object item is matched by `getKey`). Changing `value` moves the wheel. The wheel follows the user, reports through `onChange`, and once at rest turns back to `value` if you kept another one |
 | animate | true | Animate moves made through `value` |

@@ -36,6 +36,8 @@ export function useRefraction<T>(
   displacement: El<SVGFEDisplacementMapElement>,
   config: () => Config,
   chroma: El<SVGFEOffsetElement>[] = [],
+  /** The indicator box, observed for its size; it can appear after mount. */
+  bandEl: El<HTMLElement> = () => null,
 ) {
   const on = $derived(!!config().amount)
   const vertical = $derived(config().vertical)
@@ -47,6 +49,7 @@ export function useRefraction<T>(
   })
   $effect(() => {
     const host = root()
+    const band = bandEl()
     void vertical
     if (!on || !host) return
     const mq = matchMedia('(prefers-reduced-motion: reduce)')
@@ -101,7 +104,6 @@ export function useRefraction<T>(
             apply()
           })
     ro?.observe(host)
-    const band = host.querySelector('[data-detent-band]')
     if (band) ro?.observe(band)
     const off = d.subscribe(apply)
     mq.addEventListener('change', apply)

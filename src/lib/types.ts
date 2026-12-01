@@ -51,8 +51,10 @@ export interface DetentOptions<T> extends PhysicsOptions {
   overscan?: number
   /** Animate programmatic value changes. */
   animate?: boolean
-  /** Accessible name. */
+  /** Accessible name. Give this or `labelledBy`: a listbox needs a name. */
   label?: string
+  /** The id of a visible element that names the wheel (`aria-labelledby`); preferred over `label` when there is one. */
+  labelledBy?: string
   onTick?: (index: number, velocity: number) => void
   onSpinStart?: () => void
   onSpinEnd?: () => void

@@ -55,6 +55,10 @@ interface Layout<T> {
 
 let uid = 0
 
+/** An item's key: from `getKey`, else the item itself when it is a string or number, else its index. */
+export const itemKey = <T>(getKey: DetentOptions<T>['getKey'], item: T, i: number): Key =>
+  getKey ? getKey(item, i) : typeof item === 'string' || typeof item === 'number' ? item : i
+
 /**
  * The headless wheel: physics, input, virtualization and accessibility, with no markup of its own.
  *
@@ -76,10 +80,7 @@ export function createDetent<T>(
 
   // Keys, recomputed only when items or getKey change.
   let memo: { items?: readonly T[]; getKey?: DetentOptions<T>['getKey']; keys: Key[] } = { keys: [] }
-  const keyFn =
-    (o: DetentOptions<T>) =>
-    (item: T, i: number): Key =>
-      o.getKey ? o.getKey(item, i) : typeof item === 'string' || typeof item === 'number' ? item : i
+  const keyFn = (o: DetentOptions<T>) => (item: T, i: number) => itemKey(o.getKey, item, i)
 
   function derive(o: DetentOptions<T>): Layout<T> {
     if (o.items !== memo.items || o.getKey !== memo.getKey)
@@ -238,6 +239,7 @@ export function createDetent<T>(
     // Re-render (batched with any state the parent sets in onChange): the commit then sees the parent's answer.
     // The selected row is always rendered (see `view`), so the listbox never references a row that isn't there.
     update()
+    settles++
   }
 
   const engineOptions = (): EngineOptions => ({
@@ -299,6 +301,13 @@ export function createDetent<T>(
     // Controlled value. A new value turns the wheel to it. While the user turns it, the wheel follows the user
     // and reports through onChange; once it rests, it agrees with the parent: if the parent kept another value
     // (it rejected the change), the wheel turns back to it. Never mid-motion, so a throw is never steered.
+    reconcile()
+    if (redraw) engine.sync()
+    committing = false
+  }
+
+  /** Follow the controlled `value`: a new one turns the wheel to it; at rest, a value the parent kept turns it back. */
+  function reconcile() {
     const vk = keyOf(L, o.value)
     if (vk !== valueKey && (valueKey = vk) !== undefined) {
       const i = keys.indexOf(vk as Key)
@@ -313,8 +322,6 @@ export function createDetent<T>(
       const i = keys.indexOf(vk as Key)
       if (i >= 0 && enabled(L, i)) engine.scrollTo((emitted = i), o.animate ?? true)
     }
-    if (redraw) engine.sync()
-    committing = false
   }
 
   const layout = $derived(derive(options()))
@@ -322,6 +329,17 @@ export function createDetent<T>(
   $effect(() => {
     const next = layout
     untrack(() => commit(next))
+  })
+  // A settle reports through onChange without changing the options: once the parent has answered (its state
+  // flushes with this render), agree with it. A parent that kept its `value` (it rejected the change) wins.
+  let settles = $state(0)
+  $effect(() => {
+    if (!settles) return
+    untrack(() => {
+      committing = true
+      reconcile()
+      committing = false
+    })
   })
 
   /** Mount: pick up the text direction from the DOM, then attach input. */
@@ -409,6 +427,7 @@ export function createDetent<T>(
       role: 'listbox',
       tabindex: o.disabled ? -1 : 0,
       'aria-label': o.label,
+      'aria-labelledby': o.labelledBy,
       'aria-orientation': vertical ? 'vertical' : 'horizontal',
       // Only an option: resting on the header or footer (not options) leaves the listbox itself active.
       'aria-activedescendant': itemAt(S, rest) >= 0 ? optionId(rest) : undefined,
@@ -444,7 +463,6 @@ export function createDetent<T>(
       rootStyle,
       trackAttrs: { role: 'presentation' } as Attrs,
       trackStyle,
-      liveRegionAttrs: { role: 'status', 'aria-live': 'polite', 'aria-atomic': true } as Attrs,
       announcement: announce,
       rows,
       // Rows the wheel can rest on but never selects (a search field, a 'load more' button): not options, so a

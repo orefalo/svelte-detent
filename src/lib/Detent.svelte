@@ -1,8 +1,36 @@
+<script lang="ts" module>
+  /** The component's stylesheet: the same for every wheel. */
+  const css = (() => {
+    const light = '--detent-fg:#0a0a0a;--detent-dim-color:#b4b4b4;--detent-band:rgb(0 0 0/.05);--detent-line:rgb(0 0 0/.16);--detent-ring:rgb(0 0 0/.45);--detent-shade:rgb(0 0 0/.07);--detent-glare:rgb(255 255 255/.55)'
+    const dark = '--detent-fg:#ededed;--detent-dim-color:#5a5a5a;--detent-band:rgb(255 255 255/.07);--detent-line:rgb(255 255 255/.16);--detent-ring:rgb(255 255 255/.4);--detent-shade:rgb(0 0 0/.35);--detent-glare:rgb(255 255 255/.08)'
+    const U = '[data-detent-ui]'
+    // The library's own per-row variables don't inherit, so writing one restyles the row alone, not all it holds.
+    const own = ['offset', 'abs-offset', 'e', 'o', 's', 'b', 'd', 'x', 't', 'k', 'v']
+      .map((n) => `--_detent-${n}`)
+      .concat('--detent-row-lag')
+      .map((n) => `@property ${n}{syntax:"*";inherits:false}`)
+      .join('')
+    return `${own}
+${U}{${light};color:var(--detent-fg);font-variant-numeric:tabular-nums;font-size:var(--detent-font-size,20px);cursor:grab;outline:none}
+@media (prefers-color-scheme:dark){${U}:not([data-theme=light]):not([data-theme=light] *){${dark}}}
+[data-theme=dark] ${U},${U}[data-theme=dark]{${dark}}
+${U}[data-dragging]{cursor:grabbing}
+${U}:focus-visible{outline:none}
+${U} [data-ring]{transition:outline-color .15s,outline-offset .15s;outline:1.5px solid transparent;outline-offset:6px}
+${U}:focus-visible [data-ring]{outline-color:var(--detent-ring);outline-offset:3px}
+${U}:focus-visible:not(:has([data-ring])){border-radius:14px;box-shadow:0 0 0 1.5px var(--detent-ring),0 0 0 5px var(--detent-band)}
+${U} [data-detent-row]{display:flex;align-items:center;backface-visibility:hidden;white-space:nowrap}
+${U} [data-detent-layer]{position:absolute;inset:0;pointer-events:none}
+${U} [data-detent-layer] [data-detent-row]{pointer-events:auto}
+${U} img{-webkit-user-drag:none;user-select:none}`
+  })()
+</script>
+
 <script lang="ts" generics="T">
   import { untrack } from 'svelte'
   import { presets } from './core'
   import { cssText, type CSSProperties } from './css'
-  import { createDetent, privateRowVars, rowVars, writePrivateRowVars, writeRowVars } from './createDetent.svelte'
+  import { createDetent, itemKey, privateRowVars, rowVars, writePrivateRowVars, writeRowVars } from './createDetent.svelte'
   import { useElasticRows } from './elasticRows.svelte'
   import { useGrip } from './grip.svelte'
   import { indicatorStyle, useIndicator, type IndicatorOptions } from './indicator.svelte'
@@ -96,7 +124,7 @@
   const vertical = $derived(orientation !== 'horizontal')
   const elasticTranslate = $derived(vertical ? '0 calc(var(--detent-row-lag, 0) * 1px)' : 'calc(var(--detent-row-lag, 0) * 1px) 0')
 
-  const keyOf = (it: T, i: number): Key => (options.getKey ? options.getKey(it, i) : typeof it === 'string' || typeof it === 'number' ? it : i)
+  const keyOf = (it: T, i: number): Key => itemKey(options.getKey, it, i)
 
   const d = createDetent<T>(
     () => ({
@@ -277,6 +305,7 @@
       band: () => (fitContent ? (vertical ? indicatorCtl.state.h : indicatorCtl.state.w) : itemPx),
     }),
     [() => redOffset, () => blueOffset],
+    () => bandEl,
   )
   useElasticRows(d, [() => trackEl, () => slotsEl, () => lensEl], () => ({ amount: elasticAmount, pitch, vertical, rtl: d.rtl }))
 
@@ -332,25 +361,29 @@
   })
   const box = (j: number): CSSProperties =>
     vertical ? { position: 'absolute', left: 0, right: 0, top: j * pitch, height: pitch } : { position: 'absolute', top: 0, bottom: 0, insetInlineStart: j * pitch, width: pitch }
+  // Keys grow with the position on a looping wheel: start over past this many, or a long spin keeps them all.
+  const CACHE_MAX = 512
+  const cache = (k: string, s: string) => {
+    if (styleCache.size >= CACHE_MAX) styleCache.clear()
+    styleCache.set(k, s)
+    return s
+  }
   function rowStyleFor(r: { virtual: number; offset: number; index: number; selected: boolean }) {
     // Selection only matters to the string when a style depends on it.
     const k = `${r.virtual}:${r.index}:${r.selected && (selectedStyle || rowStyle) ? 1 : 0}`
     let s = styleCache.get(k)
-    if (s === undefined) {
-      styleCache.set(
+    return (
+      s ??
+      cache(
         k,
-        (s =
-          rowCssText +
-          cssText({ ...box(r.virtual), ...Object.fromEntries(distanceVars(r.offset, visibleCount)), ...Object.fromEntries(liveVars(r.offset)), ...(r.selected ? selectedStyle : undefined), ...rowStyle?.(r.offset, r.index, r.selected) })),
+        rowCssText +
+          cssText({ ...box(r.virtual), ...Object.fromEntries(distanceVars(r.offset, visibleCount)), ...Object.fromEntries(liveVars(r.offset)), ...(r.selected ? selectedStyle : undefined), ...rowStyle?.(r.offset, r.index, r.selected) }),
       )
-    }
-    return s
+    )
   }
   function slotStyleFor(s: Slot) {
     const k = `slot:${s.virtual}`
-    let v = styleCache.get(k)
-    if (v === undefined) styleCache.set(k, (v = rowCssText + cssText({ ...box(s.virtual), ...Object.fromEntries(distanceVars(s.offset, visibleCount)) })))
-    return v
+    return styleCache.get(k) ?? cache(k, rowCssText + cssText({ ...box(s.virtual), ...Object.fromEntries(distanceVars(s.offset, visibleCount)) }))
   }
 
   // Masks: the edge fade, and (with the lens) a gap at the band so the magnified copy shows alone.
@@ -439,6 +472,9 @@
   $effect(() => {
     void [d.rows, styleCache, rootStyle, motionMax, tiltMax, lightMax, depthMax, vertical, d.rtl, trackEl, slotsEl, lensEl, motionFilter]
     untrack(() => {
+      // Svelte rewrites a row's whole style string when its look changes (a selection with selectedStyle or
+      // rowStyle): that string holds the distance from its first render, so paint every row at the live position.
+      d.engine.sync()
       sync(d.engine.x / pitch, d.engine.v)
       indicatorCtl.apply()
     })
@@ -465,30 +501,6 @@
     return () => mq.removeEventListener('change', apply)
   })
 
-  const css = (() => {
-    const light = '--detent-fg:#0a0a0a;--detent-dim-color:#b4b4b4;--detent-band:rgb(0 0 0/.05);--detent-line:rgb(0 0 0/.16);--detent-ring:rgb(0 0 0/.45);--detent-shade:rgb(0 0 0/.07);--detent-glare:rgb(255 255 255/.55)'
-    const dark = '--detent-fg:#ededed;--detent-dim-color:#5a5a5a;--detent-band:rgb(255 255 255/.07);--detent-line:rgb(255 255 255/.16);--detent-ring:rgb(255 255 255/.4);--detent-shade:rgb(0 0 0/.35);--detent-glare:rgb(255 255 255/.08)'
-    const U = '[data-detent-ui]'
-    // The library's own per-row variables don't inherit, so writing one restyles the row alone, not all it holds.
-    const own = ['offset', 'abs-offset', 'e', 'o', 's', 'b', 'd', 'x', 't', 'k', 'v']
-      .map((n) => `--_detent-${n}`)
-      .concat('--detent-row-lag')
-      .map((n) => `@property ${n}{syntax:"*";inherits:false}`)
-      .join('')
-    return `${own}
-${U}{${light};color:var(--detent-fg);font-variant-numeric:tabular-nums;font-size:var(--detent-font-size,20px);cursor:grab;outline:none}
-@media (prefers-color-scheme:dark){${U}:not([data-theme=light]):not([data-theme=light] *){${dark}}}
-[data-theme=dark] ${U},${U}[data-theme=dark]{${dark}}
-${U}[data-dragging]{cursor:grabbing}
-${U}:focus-visible{outline:none}
-${U} [data-ring]{transition:outline-color .15s,outline-offset .15s;outline:1.5px solid transparent;outline-offset:6px}
-${U}:focus-visible [data-ring]{outline-color:var(--detent-ring);outline-offset:3px}
-${U}:focus-visible:not(:has([data-ring])){border-radius:14px;box-shadow:0 0 0 1.5px var(--detent-ring),0 0 0 5px var(--detent-band)}
-${U} [data-detent-row]{display:flex;align-items:center;backface-visibility:hidden;white-space:nowrap}
-${U} [data-detent-layer]{position:absolute;inset:0;pointer-events:none}
-${U} [data-detent-layer] [data-detent-row]{pointer-events:auto}
-${U} img{-webkit-user-drag:none;user-select:none}`
-  })()
   const styleTag = $derived(`<style${nonce ? ` nonce="${nonce.replace(/"/g, '&quot;')}"` : ''}>${css}</style>`)
   const trackStyle = $derived(d.trackStyle + (gripAmount ? ';translate:var(--detent-grip-x, 0px) var(--detent-grip-y, 0px)' : ''))
   const mirrorLayer = $derived(trackStyle)
@@ -583,7 +595,8 @@ ${U} img{-webkit-user-drag:none;user-select:none}`
 >
   <div data-detent-layer="" style={tiltT ? `transform:perspective(${P || 800}px) ${tiltT}` : undefined}>
     {#if ind.shape !== 'none' || indicatorContent || typeof highlight === 'function'}
-      <div data-detent-band="" data-ring={ring ? '' : undefined} style={indicatorBox} bind:this={bandEl}>
+      <!-- Decoration: the listbox already names the selection (aria-activedescendant). -->
+      <div data-detent-band="" aria-hidden="true" data-ring={ring ? '' : undefined} style={indicatorBox} bind:this={bandEl}>
         {#if typeof highlight === 'function'}{@render highlight()}{/if}
         {#if indicatorContent}
           {@render indicatorContent({ width: indicatorCtl.state.w, height: indicatorCtl.state.h, progress: 1, velocity: 0, item: d.selectedItem })}

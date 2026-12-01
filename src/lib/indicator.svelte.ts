@@ -309,6 +309,7 @@ export function useIndicator<T>(
   $effect(() => {
     if (!fitContent || typeof ResizeObserver === 'undefined') return
     seen = new WeakSet()
+    let alive = true
     const measure = (el: Element, w: number, h: number) => {
       const row = el.parentElement
       if (!el.isConnected || !row || !w) return ro?.unobserve(el) // removed rows report 0×0
@@ -325,12 +326,14 @@ export function useIndicator<T>(
     }))
     // Fonts change text metrics: measure again once they are in.
     document.fonts?.ready.then(() => {
+      if (!alive) return
       track()
         ?.querySelectorAll<HTMLElement>('[data-detent-content]')
         .forEach((el) => measure(el, el.offsetWidth, el.offsetHeight))
       apply(now())
     })
     return () => {
+      alive = false
       observer.disconnect()
       ro = null
     }
