@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - Fix: with `selectedStyle` or `rowStyle`, the row that lost the selection was drawn at the distance it had when it
   first rendered (on the wrong side of the drum) until the wheel moved again.
