@@ -5,7 +5,7 @@
   import { Detent } from '../../src/lib'
 
   /** Replace `base` with wherever you host the avatars. */
-  let { base = 'https://detent.hayder.sh' }: { base?: string } = $props()
+  let { base = `${import.meta.env.BASE_URL}assets` }: { base?: string } = $props()
 
   interface Commit { id: number; title: string; hash: string; author: { name: string; avatar: string | null }; when: string }
   const titles = [

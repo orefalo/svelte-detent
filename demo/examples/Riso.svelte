@@ -11,7 +11,7 @@
    * from one to the next; speed pulls the two plates out of register.
    */
   /** Where the photos are served from. */
-  let { base = 'https://detent.hayder.sh' }: { base?: string } = $props()
+  let { base = `${import.meta.env.BASE_URL}assets` }: { base?: string } = $props()
 
   const prints = [1, 2, 3, 4, 5, 6].map((n) => ({ src: `/photos/mist-${n}.webp`, label: `Mist ${n}` }))
   const PITCH = 92

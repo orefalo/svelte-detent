@@ -5,7 +5,7 @@
   import WheelNudge from '../site/WheelNudge.svelte'
 
   /** Replace `base` with wherever you host the stamps. */
-  let { base = 'https://detent.hayder.sh' }: { base?: string } = $props()
+  let { base = `${import.meta.env.BASE_URL}assets` }: { base?: string } = $props()
 
   const tick = ticks({ sound: true, haptics: true })
   const stamps = [

@@ -7,7 +7,7 @@
 
   interface Story { id: string; who: string; text: string }
   /** Replace `base` with wherever you host the photos. */
-  let { base = 'https://detent.hayder.sh', onTick = ticks({ sound: true, haptics: true }) }: { base?: string; onTick?: (index: number, velocity: number) => void } = $props()
+  let { base = `${import.meta.env.BASE_URL}assets`, onTick = ticks({ sound: true, haptics: true }) }: { base?: string; onTick?: (index: number, velocity: number) => void } = $props()
 
   const stories: Story[] = [
     { id: 'mist-1', who: 'nikko', text: 'A thousand steps, one torii, no one else.' },

@@ -4,6 +4,9 @@
   import { onMount } from 'svelte'
   import { Detent, DetentNumber, DetentText } from '../../src/lib'
 
+  /** Replace `base` with wherever you host the font. */
+  let { base = `${import.meta.env.BASE_URL}assets` }: { base?: string } = $props()
+
   const range = (from: number, to: number, step: number) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => +(from + i * step).toFixed(2))
   const axes = [
     { tag: 'wght', name: 'Weight', values: range(300, 1000, 50), label: (v: number) => String(v), start: 450 },
@@ -65,7 +68,7 @@
 </script>
 
 <svelte:head>
-  {@html `<style>@font-face{font-family:"Recursive Variable";font-style:oblique 0deg 15deg;font-weight:300 1000;font-display:swap;src:url(https://cdn.jsdelivr.net/npm/@fontsource-variable/recursive/files/recursive-latin-full-normal.woff2) format("woff2-variations")}</style>`}
+  {@html `<style>@font-face{font-family:"Recursive Variable";font-style:oblique 0deg 15deg;font-weight:300 1000;font-display:swap;src:url("${base}/fonts/recursive-latin-full-normal.woff2") format("woff2-variations")}</style>`}
 </svelte:head>
 
 <div class="ts" bind:this={root}>

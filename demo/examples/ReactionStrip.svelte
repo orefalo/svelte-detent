@@ -4,7 +4,7 @@
   import { Detent } from '../../src/lib'
 
   /** Replace `base` with wherever you host the avatar. */
-  let { base = 'https://detent.hayder.sh' }: { base?: string } = $props()
+  let { base = `${import.meta.env.BASE_URL}assets` }: { base?: string } = $props()
 
   const emojis = ['👍', '❤️', '😂', '😍', '🥹', '😮', '😢', '😡', '🔥', '👏', '🙌', '🎉', '🙏', '💯', '✨', '👀', '🤔', '🫡', '🤝', '💪', '🚀', '⚡️', '🍿', '☕️']
   let emoji = $state('🔥')

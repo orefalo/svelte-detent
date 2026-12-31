@@ -6,22 +6,21 @@
   import WheelNudge from '../site/WheelNudge.svelte'
 
   /** Replace `base` with wherever you host the token logos. */
-  let { base = 'https://detent.hayder.sh' }: { base?: string } = $props()
+  let { base = `${import.meta.env.BASE_URL}assets` }: { base?: string } = $props()
 
   interface Token { symbol: string; name: string; price: string; change: number; icon: string; plate?: string }
   // svelte-ignore state_referenced_locally
-  const media = `${base}/_next/static/immutable/media`
   // svelte-ignore state_referenced_locally
   const catalog: Token[] = [
-    { symbol: 'BTC', name: 'Bitcoin', price: '67,412.08', change: 2.41, icon: `${media}/btc.26gu_d2qldrba.svg` },
-    { symbol: 'ETH', name: 'Ether', price: '3,288.15', change: -0.84, icon: `${media}/eth.2hvppz6_-je5t.svg` },
+    { symbol: 'BTC', name: 'Bitcoin', price: '67,412.08', change: 2.41, icon: `${base}/tokens/btc.svg` },
+    { symbol: 'ETH', name: 'Ether', price: '3,288.15', change: -0.84, icon: `${base}/tokens/eth.svg` },
     { symbol: 'MON', name: 'Monad', price: '0.0412', change: 7.84, icon: `${base}/tokens/monad.svg` },
     { symbol: 'SOL', name: 'Solana', price: '148.37', change: 5.12, icon: `${base}/tokens/sol.svg`, plate: '#000' },
-    { symbol: 'USDC', name: 'USD Coin', price: '1.00', change: 0.01, icon: `${media}/usdc.3gjnb5vjcwuny.svg` },
-    { symbol: 'EUR', name: 'Euro', price: '1.0842', change: -0.12, icon: `${media}/eur.1mrbu52_qgsxj.svg` },
-    { symbol: 'AVAX', name: 'Avalanche', price: '28.41', change: 3.67, icon: `${media}/avax.08tsewvhw0e1i.svg` },
-    { symbol: 'LINK', name: 'Chainlink', price: '14.06', change: -2.3, icon: `${media}/link.349u6lt5j-0n8.svg` },
-    { symbol: 'JPY', name: 'Yen', price: '0.0066', change: 0.4, icon: `${media}/jpy.1xjjzn38dwhuc.svg` },
+    { symbol: 'USDC', name: 'USD Coin', price: '1.00', change: 0.01, icon: `${base}/tokens/usdc.svg` },
+    { symbol: 'EUR', name: 'Euro', price: '1.0842', change: -0.12, icon: `${base}/tokens/eur.svg` },
+    { symbol: 'AVAX', name: 'Avalanche', price: '28.41', change: 3.67, icon: `${base}/tokens/avax.svg` },
+    { symbol: 'LINK', name: 'Chainlink', price: '14.06', change: -2.3, icon: `${base}/tokens/link.svg` },
+    { symbol: 'JPY', name: 'Yen', price: '0.0066', change: 0.4, icon: `${base}/tokens/jpy.svg` },
   ]
   const UP = '#16a34a'
   const DOWN = '#dc2626'
