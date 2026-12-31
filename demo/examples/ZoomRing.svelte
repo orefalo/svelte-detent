@@ -6,7 +6,7 @@
   import { createSfx } from '../site/beyond-helpers'
 
   /** Replace `base` with wherever you host the photo. */
-  let { base = 'https://detent.hayder.sh' }: { base?: string } = $props()
+  let { base = `${import.meta.env.BASE_URL}assets` }: { base?: string } = $props()
 
   const lengths = Array.from({ length: 37 }, (_, i) => 24 + i)
   const marks = new Set([24, 28, 35, 40, 50, 60])

@@ -5,7 +5,7 @@
 
   interface Painting { id: string; title: string; note: string }
   /** Replace `base` with wherever you host the images. */
-  let { base = 'https://detent.hayder.sh' }: { base?: string } = $props()
+  let { base = `${import.meta.env.BASE_URL}assets` }: { base?: string } = $props()
 
   const paintings: Painting[] = [
     { id: 'crane', title: 'Crane', note: 'Flight over still water' },

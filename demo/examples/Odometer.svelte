@@ -5,7 +5,7 @@
   import { Detent } from '../../src/lib'
 
   /** Replace `base` with wherever you host the logo. */
-  let { base = 'https://detent.hayder.sh' }: { base?: string } = $props()
+  let { base = `${import.meta.env.BASE_URL}assets` }: { base?: string } = $props()
 
   const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
   const tick = ticks({ sound: true, haptics: true })
